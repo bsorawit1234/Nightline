@@ -17,11 +17,15 @@ type request struct {
 	ClusterConfirmed                    bool
 	Cluster, ClusterOp                  string
 	ClusterToken                        string
+	Hero, HeroOp                        string
+	HeroToken, HeroSeries               string
+	HeroSource, HeroFrom, HeroImage     string
 }
 
 type outcome struct {
 	State, Message, Head, Gateway, Local, Fingerprint string
 	Token                                             string
+	Data                                              string   `json:",omitempty"`
 	Actions                                           []string `json:",omitempty"`
 }
 
@@ -69,6 +73,9 @@ func perform(in request) outcome {
 	}
 	if in.Cluster != "" {
 		return performClusterRequest(in)
+	}
+	if in.Hero != "" {
+		return performHeroRequest(in)
 	}
 	var selection []plugin
 	var entrySelection []entryMenu

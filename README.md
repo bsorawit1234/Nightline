@@ -13,6 +13,12 @@ acceptance on the owner's F22 remains. See
 the implementation record (iDriveDeck commit, package digest, supported
 baseline).
 
+A second option, **Custom vehicle image** — the driver's own car, or another
+factory picture the head unit already carries, on the *My Vehicle* tile — is
+implemented and unit-tested; its on-car discovery and acceptance are still
+parked, so it publishes no supported profile yet. See
+[VEHICLE-IMAGE-PLAN.md](VEHICLE-IMAGE-PLAN.md).
+
 ## How it works
 
 One additional option under **CarPlay** in the desktop installer:
@@ -45,6 +51,7 @@ One additional option under **CarPlay** in the desktop installer:
 | `desktop-installer/cluster6wa/release.zip` | The reviewed, unmodified Cluster Navigation release, embedded in the build. |
 | `patches/nightline-cluster-6wa.patch` | The same work as a `git am`-able patch series against iDriveDeck `9ded3910ca77d628ebe381e95cbb7adb0c78738d`. |
 | `IMPLEMENTATION-PLAN.md` | Plan with completed milestones and the implementation record. |
+| `VEHICLE-IMAGE-PLAN.md` | Plan, decisions and implementation record for the Custom vehicle image option (`vehicleimage.go`, `vehicleimage_test.go`). |
 
 ## Development
 
