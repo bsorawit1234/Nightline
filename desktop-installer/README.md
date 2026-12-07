@@ -1,4 +1,4 @@
-# Build the ID6Apps desktop installer
+# Nightline installer — build notes
 
 Use Go 1.27.3 or newer, Python 3 with Pillow, and the macOS command-line tools.
 Build the QNX programs using [the native build guide](../../docs/BUILD.md), or
