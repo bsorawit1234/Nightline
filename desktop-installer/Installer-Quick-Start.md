@@ -36,9 +36,10 @@ selection. HUD Gauges is retired and excluded. The full-screen installer can
 also install full-screen Bootmod3 Suite or MG Flasher instead of MHD+ Suite,
 and can add full-screen xDrive Control or HybridDeck.
 Full-screen ShiftDeck has a 6,000–8,000 RPM
-target picker and a **Speed units** toggle under OPTIONS. The RPM number
-updates in 10 RPM steps. Standalone NBT Evo
-ShiftDeck has the same RPM range under OPTIONS. Turn the iDrive knob to move
+target picker and a **Speed units** toggle under OPTIONS. It defaults to km/h;
+saved unit choices are preserved. The RPM number updates in 10 RPM steps.
+Standalone NBT Evo ShiftDeck has the same defaults and RPM range under OPTIONS.
+Turn the iDrive knob to move
 the full-screen highlight and press it to activate the selected control.
 
 On NBT Evo, the optional **DCT temperature** setting is in BoostDeck Settings
@@ -46,7 +47,8 @@ and in WarmDeck under OPTIONS. It switches the transmission-temperature source
 for both apps and is off by default. The DCT source includes the GS7D36SG
 status block recorded on an F82 M4.
 If the transmission does not return a usable value, the temperature stays blank.
-Use **OPTIONS → Temperature units** in WarmDeck to switch between Celsius and Fahrenheit.
+WarmDeck defaults to Celsius. Use **OPTIONS → Temperature units** to switch
+between Celsius and Fahrenheit; a saved choice is preserved.
 
 Select **EntryNav2 (early beta)** for native menus and choose 1280 × 480
 or the 6.5-inch 800 × 480 layout. Connect over wired ENET and supply the
@@ -54,7 +56,8 @@ head unit IP and existing SSH password. The
 installer prefers an exact framework match and offers the reference beta
 builds for other firmware. Each archive still checks platform, storage,
 connector conflicts, and loader dependencies before installing. Previous
-managed menus are backed up before replacement.
+managed menus are backed up before replacement. EntryNav2 ShiftDeck defaults
+to km/h and keeps a saved unit choice.
 
 The W2408C1R, Q2051B1R and C1643D1R test builds passed ARM QEMU plugin-loader
 checks. Confirm menu loading and vehicle functions while parked.
