@@ -1,0 +1,78 @@
+# Build the ID6Apps desktop installer
+
+Use Go 1.27.3 or newer, Python 3 with Pillow, and the macOS command-line tools.
+Build the QNX programs using [the native build guide](../../docs/BUILD.md), or
+extract `tools/gaugedeck-fileops` from the matching release QNX archive. The
+package ZIPs in the repository's `packages/` are the source for the embedded
+payload and display variants.
+
+Run these commands from this directory, substituting the helper and output paths.
+
+```sh
+python3 stage-payload.py ../../.. /absolute/path/to/gaugedeck-fileops
+sh build-release.sh template /absolute/path/to/output
+```
+
+The release script runs the Go tests, makes an ad-hoc signed universal macOS
+application and builds the two Windows executables. CarPlay Advanced is fetched
+from st1ng's pinned GitHub release on request.
+
+# CarPlay Navigation → 6WA Cluster
+
+One extra option under **CarPlay** installs the third-party *Cluster Navigation*
+(`carplay-6wa`) package so a wireless Google Maps or Apple Maps route shows its
+next turn, street and distance on a supported **6WA** instrument cluster.
+
+## Local package import
+
+The release is **not** bundled in the installer binary. It is licensed under the
+PolyForm Noncommercial License, so the driver imports their own reviewed copy at
+runtime:
+
+1. Download the `bmw-carplay-cluster-navigation` release ZIP.
+2. In the installer, choose the ZIP under **CarPlay → Cluster Navigation release**.
+   The installer accepts only the exact reviewed archive: its SHA-256 must match
+   the pinned digest `ba750b9c…4a3ed9`, and its own `SHA256SUMS` and `bin/SIZES`
+   manifests must verify every file. Missing files, altered payloads, unsafe
+   paths and symlinks are rejected. The verified snapshot is kept in memory for
+   preview and execution and is never written to the head unit until confirmation.
+
+## Supported baseline
+
+Installation is offered only on a **verified stock** CarPlay state. A target is
+eligible when all of the following hold:
+
+- Firmware is in the evidence-backed list. Today that is `NBTevo_Y24073J`, the
+  combination the package README reports as tested (BMW F22, 6WA cluster,
+  wireless Google Maps, Nov 2026). Any other firmware is *unconfirmed*, not
+  rejected, until a result is documented.
+- Wireless CarPlay is configured in `Connectivity.cfg`.
+- The driver confirms the **6WA** cluster independently (window sticker, dealer,
+  or the iDrive instrument-cluster menu). The cluster type is never inferred from
+  firmware or a library size.
+- No conflicting modification is present: a foreign `mm-ipod` wrapper, a
+  `Connectivity.cfg` preload hook, a symbolic-link launcher, or an existing
+  CarPlay Advanced installation all block the action and explain why.
+
+## Preview, confirmation and recovery
+
+Every action runs through a preview bound to the target identity, the package
+digest and the observed state; if any of those change, the preview is invalidated
+and must be presented again. A confirmation token is single-use.
+
+The installer records the SHA-256 of the original `mm-ipod` **before** any change
+(the package preserves the original as `mm-ipod.real`), then runs the reviewed
+`install.sh` and verifies the observed launcher, preserved original, hook and
+renderer against their digests — independently of the script exit status. A
+successful install lands in **awaiting restart**; the pending operation is
+promoted to *installed* only when post-restart renderer evidence is observed.
+
+Uncertain outcomes land in **recovery required** and are never retried
+automatically. Recovery covers the interruption where the original `mm-ipod` was
+moved aside but the wrapper never landed — the state the upstream uninstaller
+cannot restore — by verifying the preserved original against the recorded digest
+before putting it back. Removal runs the reviewed `uninstall.sh` and confirms the
+restored original matches the recorded evidence. Operation progress persists to
+the OS configuration directory (`iDriveDeck/cluster6wa-journal.json`) without any
+credentials.
+
