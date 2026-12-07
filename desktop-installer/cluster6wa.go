@@ -14,6 +14,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/rand"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -28,8 +29,15 @@ import (
 	"time"
 )
 
-// The reviewed Cluster Navigation release. Import accepts exactly this ZIP.
+// The reviewed Cluster Navigation release. The personal Nightline build ships
+// this exact ZIP (non-commercial use under PolyForm; the archive retains the
+// upstream LICENSE and NOTICE). Import of the same digest remains available
+// for machines without the build asset.
 const cluster6waZIPSHA256 = "ba750b9cc2a5c7fbb3309d50bb6e6f397f61f7d9ed6d36273733df8bff4a3ed9"
+
+//go:embed cluster6wa/release.zip
+var cluster6waBuiltInZIP []byte
+
 const cluster6waPrefix = "bmw-carplay-cluster-navigation-main/"
 const cluster6waMaxImport = 2 << 20
 const cluster6waMaxFile = 1 << 20
@@ -123,6 +131,28 @@ func importedClusterPackage(digest string) (*clusterPackage, error) {
 	defer clusterPkgMu.Unlock()
 	if clusterPkg == nil || clusterPkg.digest != digest {
 		return nil, errors.New("the installer holds no snapshot of that release. Import the Cluster Navigation ZIP again.")
+	}
+	return clusterPkg, nil
+}
+
+// ensureClusterPackage returns the active snapshot: the freshly imported ZIP
+// when the UI named one, otherwise the built-in reviewed release (loaded and
+// verified on first use).
+func ensureClusterPackage(want string) (*clusterPackage, error) {
+	if want != "" {
+		return importedClusterPackage(want)
+	}
+	clusterPkgMu.Lock()
+	defer clusterPkgMu.Unlock()
+	if clusterPkg == nil {
+		if digest(cluster6waBuiltInZIP) != cluster6waZIPSHA256 {
+			return nil, errors.New("the built-in Cluster Navigation release does not match the pinned digest")
+		}
+		pkg, err := parseClusterArchive(cluster6waBuiltInZIP)
+		if err != nil {
+			return nil, fmt.Errorf("the built-in Cluster Navigation release failed verification: %w", err)
+		}
+		clusterPkg = pkg
 	}
 	return clusterPkg, nil
 }
@@ -1026,7 +1056,7 @@ func performClusterRequest(in request) outcome {
 		return fail(errors.New("Unknown Cluster Navigation operation."))
 	}
 	if in.Cluster == "preview" {
-		if _, err := importedClusterPackage(in.ClusterPackage); err != nil {
+		if _, err := ensureClusterPackage(in.ClusterPackage); err != nil {
 			return fail(err)
 		}
 	}
@@ -1058,7 +1088,7 @@ func performCluster(in request, r remoteRunner, head string) outcome {
 	case "check":
 		return clusterCheckOutcome(head, target, state, fields, in.ClusterConfirmed, ops)
 	case "preview":
-		pkg, err := importedClusterPackage(in.ClusterPackage)
+		pkg, err := ensureClusterPackage(in.ClusterPackage)
 		if err != nil {
 			return fail(err)
 		}

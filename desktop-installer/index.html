@@ -105,8 +105,8 @@ code{display:block;overflow-wrap:anywhere;margin-bottom:1rem}
 <fieldset id="carplay-menus">
 <legend>CarPlay</legend>
 <p><strong>CarPlay Navigation → 6WA Cluster</strong> — start a route in Google Maps or Apple Maps on your iPhone and the next turn, street and distance appear on a supported 6WA instrument cluster over wireless CarPlay. <span id="cluster-state">Status not checked yet.</span></p>
-<label>Cluster Navigation release (ZIP)<input type="file" id="cluster-file" accept=".zip,application/zip"></label>
-<p id="cluster-package">No release imported. Import the reviewed bmw-carplay-cluster-navigation ZIP; its SHA-256 must match the pinned release.</p>
+<label>Cluster Navigation release (ZIP) — optional override<input type="file" id="cluster-file" accept=".zip,application/zip"></label>
+<p id="cluster-package">Nightline ships the reviewed Cluster Navigation release built in (SHA-256 ba750b9c…4a3ed9, verified at use). Select a ZIP only to override it; it must match the same pinned release.</p>
 <label><input type="checkbox" id="cluster-attest">I have independently verified that this car has the 6WA cluster (window sticker, dealer, or the iDrive instrument-cluster menu).</label>
 <div class="row">
 <button type="button" id="cluster-check">Check status</button>

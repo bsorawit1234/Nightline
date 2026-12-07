@@ -23,19 +23,22 @@ One extra option under **CarPlay** installs the third-party *Cluster Navigation*
 (`carplay-6wa`) package so a wireless Google Maps or Apple Maps route shows its
 next turn, street and distance on a supported **6WA** instrument cluster.
 
-## Local package import
+## Release provenance
 
-The release is **not** bundled in the installer binary. It is licensed under the
-PolyForm Noncommercial License, so the driver imports their own reviewed copy at
-runtime:
+Nightline **ships the reviewed Cluster Navigation release built in**
+(`cluster6wa/release.zip`, embedded in the binary). This personal,
+non-commercial build keeps the upstream PolyForm Noncommercial license files
+intact inside the archive. On first use the installer verifies the ZIP against
+the pinned SHA-256 `ba750b9c…4a3ed9`, its own `SHA256SUMS` manifest, and
+`bin/SIZES`; missing files, altered payloads, unsafe paths and symlinks are
+rejected. The verified snapshot is kept in memory for preview and execution
+and is never written to the head unit until confirmation.
 
-1. Download the `bmw-carplay-cluster-navigation` release ZIP.
-2. In the installer, choose the ZIP under **CarPlay → Cluster Navigation release**.
-   The installer accepts only the exact reviewed archive: its SHA-256 must match
-   the pinned digest `ba750b9c…4a3ed9`, and its own `SHA256SUMS` and `bin/SIZES`
-   manifests must verify every file. Missing files, altered payloads, unsafe
-   paths and symlinks are rejected. The verified snapshot is kept in memory for
-   preview and execution and is never written to the head unit until confirmation.
+The UI still accepts a ZIP for manual import: it must be the same reviewed
+release (the digest is pinned). Updating to a newer upstream release means
+reviewing it, replacing `cluster6wa/release.zip`, and updating the pinned
+digest together — one reviewed byte sequence per build, never a floating
+download.
 
 ## Supported baseline
 

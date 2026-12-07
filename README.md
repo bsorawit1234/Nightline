@@ -17,10 +17,12 @@ baseline).
 
 One additional option under **CarPlay** in the desktop installer:
 
-1. Import the reviewed Cluster Navigation release ZIP (pinned SHA-256
-   `ba750b9c…4a3ed9`). Missing files, altered manifests or payloads, unsafe
-   paths and symlinks are rejected; the verified snapshot is kept for the
-   session.
+1. The reviewed Cluster Navigation release is **built in**
+   (`desktop-installer/cluster6wa/release.zip`, SHA-256
+   `ba750b9c…4a3ed9`). No download or file picking; on first use the installer
+   verifies the ZIP against the pinned digest, its own manifest (`SHA256SUMS`,
+   `bin/SIZES`), and rejects missing files, altered payloads, unsafe paths and
+   symlinks. A manual ZIP import of the same release remains available.
 2. The installer reads a **read-only profile** from the head unit over SSH:
    firmware, `mm-ipod` state, wireless CarPlay configuration, other CarPlay
    modifications, recovery evidence. The 6WA cluster type is never inferred
@@ -40,6 +42,7 @@ One additional option under **CarPlay** in the desktop installer:
 | Path | Contents |
 | --- | --- |
 | `desktop-installer/` | The iDriveDeck desktop installer module with the Nightline feature (`cluster6wa.go`, `cluster6wa_test.go`, `main.go`, `easy.go`, `index.html`). |
+| `desktop-installer/cluster6wa/release.zip` | The reviewed, unmodified Cluster Navigation release, embedded in the build. |
 | `patches/nightline-cluster-6wa.patch` | The same work as one `git am`-able patch against iDriveDeck `9ded3910ca77d628ebe381e95cbb7adb0c78738d`. |
 | `IMPLEMENTATION-PLAN.md` | Plan with completed milestones and the implementation record. |
 
@@ -56,13 +59,8 @@ The installer embeds a staged payload that is not in this repository
 from the desktop-installer directory there, and copy `payload/`,
 `installer-profiles.json` and `native/fileops.c` here, or use the patch inside
 an iDriveDeck checkout). EntryNav2 and full-screen test failures are known
-there when those private staging assets are absent. To verify the pinned
-release against a local copy of the ZIP:
-
-```sh
-NIGHTLINE_CLUSTER_ZIP=/path/to/bmw-carplay-cluster-navigation-main.zip \
-  go test -run TestPinnedClusterReleaseZIP ./desktop-installer/
-```
+there when those private staging assets are absent. The built-in release is
+verified by `go test -run TestClusterBuiltIn` (hermetic — no environment setup).
 
 ## Licenses and notices
 
@@ -70,8 +68,10 @@ NIGHTLINE_CLUSTER_ZIP=/path/to/bmw-carplay-cluster-navigation-main.zip \
   © ID6 Apps contributors) and is offered under the same MIT license
   (`LICENSE`). The CarPlay Advanced workflow in `carplay.go` is unchanged and
   remains unexposed.
-- The **Cluster Navigation (carplay-6wa)** package is
-  **PolyForm Noncommercial 1.0.0** and is **never bundled** in the installer.
-  Drivers import their own copy of the reviewed release at runtime.
+- The bundled **Cluster Navigation (carplay-6wa)** release is
+  **PolyForm Noncommercial 1.0.0**. This project is a personal, non-commercial
+  build: the archive is embedded unmodified with its `LICENSE`, `NOTICE` and
+  vendored third-party notices intact, and must not be sold or redistributed
+  commercially.
 - `desktop-installer/Licenses/` carries the upstream notices for EntryNav-Apps
   and NBT-AAD.

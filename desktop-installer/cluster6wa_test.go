@@ -392,28 +392,32 @@ func TestClusterPackageIntake(t *testing.T) {
 	})
 }
 
-// The reviewed release ZIP is not part of the repository. Point
-// NIGHTLINE_CLUSTER_ZIP at it to verify the pinned digest end to end.
-func TestPinnedClusterReleaseZIP(t *testing.T) {
-	name := os.Getenv("NIGHTLINE_CLUSTER_ZIP")
-	if name == "" {
-		t.Skip("NIGHTLINE_CLUSTER_ZIP is not set")
+// The build embeds the exact reviewed release. The snapshot loads on first
+// use and verifies the same checks as a manual import.
+func TestClusterBuiltInRelease(t *testing.T) {
+	if digest(cluster6waBuiltInZIP) != cluster6waZIPSHA256 {
+		t.Fatalf("the built-in ZIP does not match the pinned digest: %s", digest(cluster6waBuiltInZIP))
 	}
-	data, err := os.ReadFile(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pkg, err := importClusterPackage(data)
+	t.Cleanup(func() {
+		clusterPkgMu.Lock()
+		clusterPkg = nil
+		clusterPkgMu.Unlock()
+	})
+	pkg, err := ensureClusterPackage("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pkg.digest != cluster6waZIPSHA256 {
-		t.Fatalf("digest %s", pkg.digest)
+		t.Fatalf("snapshot digest = %s", pkg.digest)
 	}
-	for _, required := range clusterInstallFiles {
-		if len(pkg.files[required]) == 0 {
-			t.Fatalf("snapshot is missing %s", required)
+	for _, name := range clusterInstallFiles {
+		if len(pkg.files[name]) == 0 {
+			t.Fatalf("snapshot is missing %s", name)
 		}
+	}
+	again, err := ensureClusterPackage("")
+	if err != nil || again != pkg {
+		t.Fatalf("second load: %v %v", again, err)
 	}
 }
 
@@ -696,6 +700,32 @@ func TestClusterInstallFailures(t *testing.T) {
 			t.Fatal("a disconnected install mutated the target")
 		}
 	})
+}
+
+func TestClusterBuiltInNeedsNoImport(t *testing.T) {
+	useTestJournal(t)
+	reset := func() {
+		clusterPkgMu.Lock()
+		clusterPkg = nil
+		clusterPkgMu.Unlock()
+		clusterPreviewMu.Lock()
+		clusterPreviews = map[string]clusterPreview{}
+		clusterPreviewMu.Unlock()
+	}
+	reset()
+	t.Cleanup(reset)
+	h := stockHU()
+	out := performCluster(request{Cluster: "preview", ClusterOp: "install", ClusterConfirmed: true, Fingerprint: "fp"}, h, "10.1.1.1")
+	if out.State != "preview" {
+		t.Fatalf("preview without an import: %s", out.Message)
+	}
+	conf := performCluster(request{Cluster: "confirm", ClusterToken: out.Token, Fingerprint: "fp"}, h, "10.1.1.1")
+	if conf.State != c6waAwaitingRestart {
+		t.Fatalf("confirm: %s %s", conf.State, conf.Message)
+	}
+	if h.managed == nil || !bytes.Contains(h.launcher, []byte("carplay-6wa")) {
+		t.Fatal("the built-in release did not install")
+	}
 }
 
 // ---- preview binding ----
