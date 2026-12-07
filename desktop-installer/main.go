@@ -96,6 +96,23 @@ func main() {
 			}
 			in.Cluster = strings.TrimPrefix(action, "cluster-")
 			reply(performClusterRequest(in))
+		case "hero-prepare", "hero-check", "hero-preview", "hero-confirm":
+			var in request
+			// Only prepare and preview carry picture bytes; the others stay
+			// small so a large body cannot reach a write path.
+			limit := 4096
+			if action == "hero-prepare" || action == "hero-preview" {
+				limit = heroRequestMaxBody
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, int64(limit))
+			decoder := json.NewDecoder(r.Body)
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&in); err != nil || decoder.Decode(new(any)) != io.EOF {
+				reply(outcome{Message: "The vehicle image request was not understood. Try again."})
+				return
+			}
+			in.Hero = strings.TrimPrefix(action, "hero-")
+			reply(performHeroRequest(in))
 		case "quit":
 			reply(inspection{Result: "Installer closed."})
 			time.AfterFunc(300*time.Millisecond, func() { os.Exit(0) })
