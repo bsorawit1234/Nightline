@@ -61,12 +61,7 @@ func main() {
 			return
 		}
 		action := strings.TrimPrefix(r.URL.Path, prefix)
-		if action == "cluster-import" {
-			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/octet-stream") {
-				http.Error(w, "Invalid local app request", 403)
-				return
-			}
-		} else if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			http.Error(w, "Invalid local app request", 403)
 			return
 		}
@@ -90,21 +85,6 @@ func main() {
 				return
 			}
 			reply(perform(in))
-		case "cluster-import":
-			r.Body = http.MaxBytesReader(w, r.Body, cluster6waMaxImport+1024)
-			data, err := io.ReadAll(r.Body)
-			if err != nil {
-				reply(outcome{Message: "The release ZIP could not be read. Choose the file again."})
-				return
-			}
-			pkg, err := importClusterPackage(data)
-			if err != nil {
-				reply(outcome{Message: err.Error()})
-				return
-			}
-			reply(outcome{State: "imported", ClusterPackage: pkg.digest, Message: fmt.Sprintf(
-				"Cluster Navigation release imported.\nSHA-256: %s\n%d files, %d bytes.\nThe snapshot is kept for preview and installation.",
-				pkg.digest, len(pkg.files), pkg.size)})
 		case "cluster-check", "cluster-preview", "cluster-confirm":
 			var in request
 			r.Body = http.MaxBytesReader(w, r.Body, 4096)

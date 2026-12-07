@@ -16,12 +16,12 @@ type request struct {
 	WiFi, CheckOnly, Uninstall, CarPlay bool
 	ClusterConfirmed                    bool
 	Cluster, ClusterOp                  string
-	ClusterPackage, ClusterToken        string
+	ClusterToken                        string
 }
 
 type outcome struct {
 	State, Message, Head, Gateway, Local, Fingerprint string
-	Token, ClusterPackage                             string
+	Token                                             string
 	Actions                                           []string `json:",omitempty"`
 }
 

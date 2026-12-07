@@ -2,13 +2,11 @@ package main
 
 // CarPlay Navigation → 6WA Cluster (project Nightline).
 //
-// One additional option in this installer: import the reviewed Cluster
-// Navigation release (carplay-6wa) from a local ZIP, evaluate a read-only
-// profile of the head unit, and install, remove or recover the package
-// through its own reviewed scripts. The release is pinned by ZIP SHA-256 and
-// is never bundled in the installer binary (PolyForm Noncommercial license:
-// local import only). Every confirmation is bound to the target identity,
-// the package digest and the observed state; any change invalidates it.
+// One additional option in this installer: evaluate a read-only profile of
+// the head unit, then install, remove or recover the embedded reviewed
+// Cluster Navigation release (carplay-6wa) through its own scripts. Every
+// confirmation is bound to the target identity, package digest and observed
+// state; any change invalidates it.
 
 import (
 	"archive/zip"
@@ -31,15 +29,13 @@ import (
 
 // The reviewed Cluster Navigation release. The personal Nightline build ships
 // this exact ZIP (non-commercial use under PolyForm; the archive retains the
-// upstream LICENSE and NOTICE). Import of the same digest remains available
-// for machines without the build asset.
+// upstream LICENSE and NOTICE).
 const cluster6waZIPSHA256 = "ba750b9cc2a5c7fbb3309d50bb6e6f397f61f7d9ed6d36273733df8bff4a3ed9"
 
 //go:embed cluster6wa/release.zip
 var cluster6waBuiltInZIP []byte
 
 const cluster6waPrefix = "bmw-carplay-cluster-navigation-main/"
-const cluster6waMaxImport = 2 << 20
 const cluster6waMaxFile = 1 << 20
 const cluster6waMaxRead = 8 << 20
 const cluster6waStageRoot = "/fs/sda1/opt"
@@ -94,11 +90,10 @@ const (
 	c6waNextNone    = ""
 )
 
-// clusterPackage is a verified in-memory snapshot of the imported release.
+// clusterPackage is a verified in-memory snapshot of the built-in release.
 type clusterPackage struct {
 	digest string
 	name   string
-	size   int64
 	files  map[string][]byte
 }
 
@@ -107,41 +102,8 @@ var (
 	clusterPkg   *clusterPackage
 )
 
-// importClusterPackage verifies the pinned digest and the archive contents,
-// then keeps a stable snapshot for preview and execution.
-func importClusterPackage(data []byte) (*clusterPackage, error) {
-	if len(data) > cluster6waMaxImport {
-		return nil, errors.New("the release ZIP exceeds the 2 MiB import limit")
-	}
-	if digest(data) != cluster6waZIPSHA256 {
-		return nil, fmt.Errorf("this ZIP does not match the pinned Cluster Navigation release.\nExpected SHA-256: %s\nObserved SHA-256: %s", cluster6waZIPSHA256, digest(data))
-	}
-	pkg, err := parseClusterArchive(data)
-	if err != nil {
-		return nil, err
-	}
-	clusterPkgMu.Lock()
-	clusterPkg = pkg
-	clusterPkgMu.Unlock()
-	return pkg, nil
-}
-
-func importedClusterPackage(digest string) (*clusterPackage, error) {
-	clusterPkgMu.Lock()
-	defer clusterPkgMu.Unlock()
-	if clusterPkg == nil || clusterPkg.digest != digest {
-		return nil, errors.New("the installer holds no snapshot of that release. Import the Cluster Navigation ZIP again.")
-	}
-	return clusterPkg, nil
-}
-
-// ensureClusterPackage returns the active snapshot: the freshly imported ZIP
-// when the UI named one, otherwise the built-in reviewed release (loaded and
-// verified on first use).
-func ensureClusterPackage(want string) (*clusterPackage, error) {
-	if want != "" {
-		return importedClusterPackage(want)
-	}
+// ensureClusterPackage loads and verifies the built-in reviewed release once.
+func ensureClusterPackage() (*clusterPackage, error) {
 	clusterPkgMu.Lock()
 	defer clusterPkgMu.Unlock()
 	if clusterPkg == nil {
@@ -240,7 +202,7 @@ func parseClusterArchive(data []byte) (*clusterPackage, error) {
 			return nil, fmt.Errorf("release file bin/%s does not match its recorded size", strings.TrimSpace(name))
 		}
 	}
-	return &clusterPackage{digest: digest(data), name: strings.TrimSuffix(cluster6waPrefix, "/"), size: int64(len(data)), files: files}, nil
+	return &clusterPackage{digest: digest(data), name: strings.TrimSuffix(cluster6waPrefix, "/"), files: files}, nil
 }
 
 func parseClusterManifest(data []byte) (map[string]string, error) {
@@ -810,7 +772,7 @@ func clusterStage(r remoteRunner, pkg *clusterPackage, names []string) (string, 
 		content := pkg.files[name]
 		if len(content) == 0 {
 			cleanup()
-			return "", nil, fmt.Errorf("the imported release is missing %s", name)
+			return "", nil, fmt.Errorf("the built-in release is missing %s", name)
 		}
 		remote := path.Join(stage, name)
 		if _, err := r.run("umask 077; set -C; cat > "+remote, content, 512); err != nil {
@@ -1056,7 +1018,7 @@ func performClusterRequest(in request) outcome {
 		return fail(errors.New("Unknown Cluster Navigation operation."))
 	}
 	if in.Cluster == "preview" {
-		if _, err := ensureClusterPackage(in.ClusterPackage); err != nil {
+		if _, err := ensureClusterPackage(); err != nil {
 			return fail(err)
 		}
 	}
@@ -1088,7 +1050,7 @@ func performCluster(in request, r remoteRunner, head string) outcome {
 	case "check":
 		return clusterCheckOutcome(head, target, state, fields, in.ClusterConfirmed, ops)
 	case "preview":
-		pkg, err := ensureClusterPackage(in.ClusterPackage)
+		pkg, err := ensureClusterPackage()
 		if err != nil {
 			return fail(err)
 		}
@@ -1230,9 +1192,12 @@ func clusterConfirmOutcome(in request, r remoteRunner, head, target, state strin
 	if clusterStateHash(fields) != pv.stateHash {
 		return fail(errors.New("The head-unit state changed since the preview; the preview was invalidated. Check the status and preview the operation again."))
 	}
-	pkg, err := importedClusterPackage(pv.pkgDigest)
+	pkg, err := ensureClusterPackage()
 	if err != nil {
 		return fail(err)
+	}
+	if pkg.digest != pv.pkgDigest {
+		return fail(errors.New("The built-in release changed since the preview; preview the operation again."))
 	}
 	var op clusterOp
 	switch pv.action {

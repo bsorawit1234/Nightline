@@ -2,7 +2,7 @@
 
 **Goal:** Add one “CarPlay Navigation → 6WA Cluster” option to the existing iDriveDeck desktop installer. Drivers can start a route in Google Maps on their iPhone and see the next turn, street and distance on a supported 6WA cluster.
 
-**Architecture:** Keep iDriveDeck as the single user interface. Use Cluster Navigation as the v1 6WA package, with local import and its own compatibility checks, status and lifecycle. Keep the first release mutually exclusive with any existing CarPlay modification whose coexistence has not been verified.
+**Architecture:** Keep iDriveDeck as the single user interface. Embed the reviewed Cluster Navigation release as the v1 6WA package and give it its own compatibility checks, status and lifecycle. Keep the first release mutually exclusive with any existing CarPlay modification whose coexistence has not been verified.
 
 **Stack:** iDriveDeck Go desktop installer and embedded HTML, the existing Cluster Navigation release, and an in-memory target for development.
 
@@ -21,7 +21,7 @@
 | `main.go` | Register preview and confirmation handlers through the existing installer dispatch pattern. |
 | New `cluster6wa.go` | Own package identity, compatibility evaluation, operation policy and lifecycle coordination. |
 | New `cluster6wa_test.go` | Exercise decisions and operation transitions using fake targets. |
-| `README.md` | Document package import, supported baseline and recovery. |
+| `README.md` | Document the embedded package, supported baseline and recovery. |
 
 Review the existing sibling BMW Feature Installer's `internal/carplay` and `internal/journal` for proven package and recovery behavior. Reuse code only where the interfaces and repository terms permit it.
 
@@ -29,7 +29,7 @@ Review the existing sibling BMW Feature Installer's `internal/carplay` and `inte
 
 ### 1. Package intake and compatibility
 
-- [x] Accept a local Cluster Navigation release. Pin the SHA-256 of the reviewed ZIP in iDriveDeck and record that digest for each operation. Reject missing files, altered manifests or payloads, unsafe paths and symlinks. Keep a stable snapshot for preview and execution.
+- [x] Embed the reviewed Cluster Navigation release. Pin its ZIP SHA-256 and verify the digest, manifests, payloads, paths and file types before preview or execution. Keep a stable snapshot for both.
 - [x] Build a read-only profile from firmware, independently established cluster type, wireless CarPlay availability, existing CarPlay modifications and recovery evidence. Treat missing evidence as unknown and show its reason. Do not infer 6WA from firmware or a library size.
 - [x] Classify the package state as stock, managed 6WA, conflicting modification or unknown. Permit install only on verified stock, permit removal only for a verified managed installation and preserve recovery evidence in ambiguous states.
 
@@ -49,12 +49,12 @@ Review the existing sibling BMW Feature Installer's `internal/carplay` and `inte
 
 - [x] Test supported stock, unsupported firmware, unidentified cluster, existing CarPlay Advanced, foreign modifications, altered package, stale preview, changed target and repeated confirmation.
 - [x] Use fake targets for successful install and removal, restart, disconnect before and after mutation, and failed verification. Check the existing iDriveDeck flow for regressions and test conflicts in both directions where the Advanced workflow is exposed. Run `go test ./...` from the desktop installer as part of implementation.
-- [ ] Use IDEmu for HMI checks where applicable. Run parked acceptance on the owner's car using the integrated iDriveDeck workflow, from local import through installation, guidance on the physical 6WA, restart and removal. Check route start, reroute, route end, Bluetooth playback, restart and removal. Record exact firmware, cluster type and package digest.
-- [x] Keep the release available through local package import. Review both projects' licenses and notices before bundling any third-party payload.
+- [ ] Use IDEmu for HMI checks where applicable. Run parked acceptance on the owner's car using the integrated iDriveDeck workflow, from preview through installation, guidance on the physical 6WA, restart and removal. Check route start, reroute, route end, Bluetooth playback, restart and removal. Record exact firmware, cluster type and package digest.
+- [x] Embed the reviewed release with its license and notices intact for this personal, non-commercial build.
 
 ## Acceptance
 
-One iDriveDeck option takes an eligible user from local release selection through preview, installation, status and removal. Unknown targets and conflicting CarPlay states cannot reach execution. On the verified vehicle profile, a wireless Google Maps route updates the physical 6WA display, ending the route clears guidance, and removal restores the observed original state. Publish the supported profile from actual results.
+One iDriveDeck option takes an eligible user from preview through installation, status and removal using the embedded release. Unknown targets and conflicting CarPlay states cannot reach execution. On the verified vehicle profile, a wireless Google Maps route updates the physical 6WA display, ending the route clears guidance, and removal restores the observed original state. Publish the supported profile from actual results.
 
 ## References
 
@@ -67,6 +67,6 @@ One iDriveDeck option takes an eligible user from local release selection throug
 - **iDriveDeck baseline:** commit `9ded3910ca77d628ebe381e95cbb7adb0c78738d` (origin `inotbarnacle/iDriveDeck`, branch `main`). Verified: the pinned CarPlay Advanced workflow (`carplay.go`, st1ng v1.3.0, HUD mode) exists in the code but is **not exposed** in this desktop installer — `perform()` rejects the `CarPlay` flag and no UI control sets it. Nightline preserves that behavior unchanged and blocks 6WA installation whenever a CarPlay Advanced plugin (`/var/opt/hmi/data/rw/Plugins/CarPlayMenu`) or preload hook is detected.
 - **Cluster Navigation archive digest:** SHA-256 `ba750b9cc2a5c7fbb3309d50bb6e6f397f61f7d9ed6d36273733df8bff4a3ed9` (`bmw-carplay-cluster-navigation-main.zip`, 148078 bytes, 31 files), pinned in `cluster6wa.go` and verified by `TestPinnedClusterReleaseZIP` (run with `NIGHTLINE_CLUSTER_ZIP=<path>`).
 - **Acceptance baseline (pending parked vehicle run):** BMW F22, 6WA cluster (operator-confirmed), firmware `NBTevo_Y24073J`, wireless CarPlay with Google Maps; package README reports the same combination working (Nov 2026). Cluster type is never inferred from firmware or library size — it requires the driver's independent confirmation in the UI.
-- **Licenses (decided 2026-12-07):** Cluster Navigation is PolyForm Noncommercial 1.0.0. Nightline is a personal, non-commercial build, so the reviewed unmodified release (with its LICENSE/NOTICE and vendored third-party notices intact) is **embedded in the installer** as `desktop-installer/cluster6wa/release.zip`; the pinned digest is verified on first use. Manual import of the same digest remains supported. The build and its outputs must not be sold or distributed commercially.
-- **Delivered files:** `cluster6wa.go` (intake, profile, evaluation, lifecycle, journal), `cluster6wa_test.go` (fake-target coverage), `easy.go` (shared `dialTarget`, request/outcome fields, dispatch), `main.go` (`cluster-import`/`cluster-check`/`cluster-preview`/`cluster-confirm` handlers), `index.html` (CarPlay section), `cluster6wa/release.zip` (embedded reviewed release), `README.md` (provenance, baseline, recovery).
+- **Licenses (decided 2026-12-07):** Cluster Navigation is PolyForm Noncommercial 1.0.0. Nightline is a personal, non-commercial build, so the reviewed unmodified release (with its LICENSE/NOTICE and vendored third-party notices intact) is **embedded in the installer** as `desktop-installer/cluster6wa/release.zip`; the pinned digest is verified on first use. The build and its outputs must not be sold or distributed commercially.
+- **Delivered files:** `cluster6wa.go` (embedded package verification, profile, evaluation, lifecycle, journal), `cluster6wa_test.go` (fake-target coverage), `easy.go` (shared `dialTarget`, request/outcome fields, dispatch), `main.go` (`cluster-check`/`cluster-preview`/`cluster-confirm` handlers), `index.html` (CarPlay section), `cluster6wa/release.zip` (embedded reviewed release), `README.md` (provenance, baseline, recovery).
 - **Test status:** `go test ./...` from the desktop installer passes except four pre-existing failures that require private staged assets absent from this checkout (EntryNav2 archives and the full-screen bundle: `TestEntryNav*`, `TestStageEntireFullscreenBundle`, `TestStagedOnlyLockRecoveryInstallsAllApps`, `TestFullscreenInstallBacksUpReplacedMenus`); confirmed identical on the clean baseline via `git stash -u`.

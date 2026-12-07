@@ -317,9 +317,9 @@ func huProfile(t *testing.T, h *clusterHU) (map[string][]string, string) {
 	return fields, clusterStateOf(fields)
 }
 
-// ---- package intake ----
+// ---- archive validation ----
 
-func TestClusterPackageIntake(t *testing.T) {
+func TestClusterArchiveValidation(t *testing.T) {
 	files := testClusterFiles()
 	if _, err := parseClusterArchive(buildClusterZIP(t, files, nil)); err != nil {
 		t.Fatalf("rejected the reviewed package: %v", err)
@@ -384,16 +384,10 @@ func TestClusterPackageIntake(t *testing.T) {
 			t.Fatalf("accepted a symlink: %v", err)
 		}
 	})
-	t.Run("wrong zip digest", func(t *testing.T) {
-		if _, err := importClusterPackage(buildClusterZIP(t, testClusterFiles(), nil)); err == nil ||
-			!strings.Contains(err.Error(), "pinned") {
-			t.Fatalf("accepted a ZIP that does not match the pinned digest: %v", err)
-		}
-	})
 }
 
 // The build embeds the exact reviewed release. The snapshot loads on first
-// use and verifies the same checks as a manual import.
+// use and verifies its digest and archive manifests.
 func TestClusterBuiltInRelease(t *testing.T) {
 	if digest(cluster6waBuiltInZIP) != cluster6waZIPSHA256 {
 		t.Fatalf("the built-in ZIP does not match the pinned digest: %s", digest(cluster6waBuiltInZIP))
@@ -403,7 +397,7 @@ func TestClusterBuiltInRelease(t *testing.T) {
 		clusterPkg = nil
 		clusterPkgMu.Unlock()
 	})
-	pkg, err := ensureClusterPackage("")
+	pkg, err := ensureClusterPackage()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +409,7 @@ func TestClusterBuiltInRelease(t *testing.T) {
 			t.Fatalf("snapshot is missing %s", name)
 		}
 	}
-	again, err := ensureClusterPackage("")
+	again, err := ensureClusterPackage()
 	if err != nil || again != pkg {
 		t.Fatalf("second load: %v %v", again, err)
 	}
@@ -734,10 +728,10 @@ func TestClusterPreviewBinding(t *testing.T) {
 	useTestJournal(t)
 	pkg := testClusterPackage(t)
 	const head = "10.0.0.9"
-	preview := request{Cluster: "preview", ClusterOp: "install", ClusterPackage: pkg.digest,
+	preview := request{Cluster: "preview", ClusterOp: "install",
 		ClusterConfirmed: true, Fingerprint: "SHA256:fp"}
 	confirm := func(token string) request {
-		return request{Cluster: "confirm", ClusterPackage: pkg.digest, ClusterToken: token, Fingerprint: "SHA256:fp"}
+		return request{Cluster: "confirm", ClusterToken: token, Fingerprint: "SHA256:fp"}
 	}
 
 	result := performCluster(preview, stockHU(), head)
@@ -802,7 +796,7 @@ func TestClusterPreviewBinding(t *testing.T) {
 			}
 		}
 		unconfirmed := performCluster(request{Cluster: "preview", ClusterOp: "install",
-			ClusterPackage: pkg.digest, Fingerprint: "SHA256:fp"}, stockHU(), head)
+			Fingerprint: "SHA256:fp"}, stockHU(), head)
 		if unconfirmed.State == "preview" || !strings.Contains(unconfirmed.Message, "unconfirmed") {
 			t.Fatalf("an unconfirmed cluster received a preview: %s", unconfirmed.Message)
 		}

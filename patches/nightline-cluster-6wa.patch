@@ -1,7 +1,7 @@
 From 4b6ff9fc5e6f4f36b4d31c6bdc19e0a11d76a874 Mon Sep 17 00:00:00 2001
 From: bsorawit1234 <bsorawit1234@gmail.com>
 Date: Mon, 7 Dec 2026 23:15:09 +0700
-Subject: [PATCH 1/2] Add the CarPlay Navigation 6WA cluster option
+Subject: [PATCH 1/3] Add the CarPlay Navigation 6WA cluster option
 
 Import the reviewed Cluster Navigation (carplay-6wa) release from a local
 ZIP pinned by SHA-256, evaluate a read-only head-unit profile, and install,
@@ -2487,7 +2487,7 @@ index 61db510..293d8a4 100644
 From 3a5f8c9356188ff404aa1893a1ebdf4e4e5720d2 Mon Sep 17 00:00:00 2001
 From: bsorawit1234 <bsorawit1234@gmail.com>
 Date: Mon, 7 Dec 2026 23:48:17 +0700
-Subject: [PATCH 2/2] Embed the reviewed Cluster Navigation release for
+Subject: [PATCH 2/3] Embed the reviewed Cluster Navigation release for
  personal builds
 
 Nightline is a non-commercial personal build, so the unmodified release
@@ -5462,6 +5462,395 @@ index 44757c7..36065ef 100644
  <label><input type="checkbox" id="cluster-attest">I have independently verified that this car has the 6WA cluster (window sticker, dealer, or the iDrive instrument-cluster menu).</label>
  <div class="row">
  <button type="button" id="cluster-check">Check status</button>
+-- 
+2.48.1
+
+
+From c562177b86e13e6a206181b6dd84a8719c90a07f Mon Sep 17 00:00:00 2001
+From: bsorawit1234 <bsorawit1234@gmail.com>
+Date: Tue, 8 Dec 2026 00:08:52 +0700
+Subject: [PATCH 3/3] Use the embedded Cluster Navigation release without ZIP
+ import
+
+---
+ source/tools/desktop-installer/README.md      |  9 ++-
+ source/tools/desktop-installer/cluster6wa.go  | 69 +++++--------------
+ .../desktop-installer/cluster6wa_test.go      | 22 +++---
+ source/tools/desktop-installer/easy.go        |  4 +-
+ source/tools/desktop-installer/index.html     | 32 ++-------
+ source/tools/desktop-installer/main.go        | 22 +-----
+ 6 files changed, 37 insertions(+), 121 deletions(-)
+
+diff --git a/source/tools/desktop-installer/README.md b/source/tools/desktop-installer/README.md
+index 4ac91e9..2735897 100644
+--- a/source/tools/desktop-installer/README.md
++++ b/source/tools/desktop-installer/README.md
+@@ -34,11 +34,10 @@ the pinned SHA-256 `ba750b9c…4a3ed9`, its own `SHA256SUMS` manifest, and
+ rejected. The verified snapshot is kept in memory for preview and execution
+ and is never written to the head unit until confirmation.
+ 
+-The UI still accepts a ZIP for manual import: it must be the same reviewed
+-release (the digest is pinned). Updating to a newer upstream release means
+-reviewing it, replacing `cluster6wa/release.zip`, and updating the pinned
+-digest together — one reviewed byte sequence per build, never a floating
+-download.
++The installer uses this built-in release directly. There is no ZIP picker or
++import step. Updating to a newer upstream release means reviewing it,
++replacing `cluster6wa/release.zip`, and updating the pinned digest together —
++one reviewed byte sequence per build, never a floating download.
+ 
+ ## Supported baseline
+ 
+diff --git a/source/tools/desktop-installer/cluster6wa.go b/source/tools/desktop-installer/cluster6wa.go
+index 2759331..667e760 100644
+--- a/source/tools/desktop-installer/cluster6wa.go
++++ b/source/tools/desktop-installer/cluster6wa.go
+@@ -2,13 +2,11 @@ package main
+ 
+ // CarPlay Navigation → 6WA Cluster (project Nightline).
+ //
+-// One additional option in this installer: import the reviewed Cluster
+-// Navigation release (carplay-6wa) from a local ZIP, evaluate a read-only
+-// profile of the head unit, and install, remove or recover the package
+-// through its own reviewed scripts. The release is pinned by ZIP SHA-256 and
+-// is never bundled in the installer binary (PolyForm Noncommercial license:
+-// local import only). Every confirmation is bound to the target identity,
+-// the package digest and the observed state; any change invalidates it.
++// One additional option in this installer: evaluate a read-only profile of
++// the head unit, then install, remove or recover the embedded reviewed
++// Cluster Navigation release (carplay-6wa) through its own scripts. Every
++// confirmation is bound to the target identity, package digest and observed
++// state; any change invalidates it.
+ 
+ import (
+ 	"archive/zip"
+@@ -31,15 +29,13 @@ import (
+ 
+ // The reviewed Cluster Navigation release. The personal Nightline build ships
+ // this exact ZIP (non-commercial use under PolyForm; the archive retains the
+-// upstream LICENSE and NOTICE). Import of the same digest remains available
+-// for machines without the build asset.
++// upstream LICENSE and NOTICE).
+ const cluster6waZIPSHA256 = "ba750b9cc2a5c7fbb3309d50bb6e6f397f61f7d9ed6d36273733df8bff4a3ed9"
+ 
+ //go:embed cluster6wa/release.zip
+ var cluster6waBuiltInZIP []byte
+ 
+ const cluster6waPrefix = "bmw-carplay-cluster-navigation-main/"
+-const cluster6waMaxImport = 2 << 20
+ const cluster6waMaxFile = 1 << 20
+ const cluster6waMaxRead = 8 << 20
+ const cluster6waStageRoot = "/fs/sda1/opt"
+@@ -94,11 +90,10 @@ const (
+ 	c6waNextNone    = ""
+ )
+ 
+-// clusterPackage is a verified in-memory snapshot of the imported release.
++// clusterPackage is a verified in-memory snapshot of the built-in release.
+ type clusterPackage struct {
+ 	digest string
+ 	name   string
+-	size   int64
+ 	files  map[string][]byte
+ }
+ 
+@@ -107,41 +102,8 @@ var (
+ 	clusterPkg   *clusterPackage
+ )
+ 
+-// importClusterPackage verifies the pinned digest and the archive contents,
+-// then keeps a stable snapshot for preview and execution.
+-func importClusterPackage(data []byte) (*clusterPackage, error) {
+-	if len(data) > cluster6waMaxImport {
+-		return nil, errors.New("the release ZIP exceeds the 2 MiB import limit")
+-	}
+-	if digest(data) != cluster6waZIPSHA256 {
+-		return nil, fmt.Errorf("this ZIP does not match the pinned Cluster Navigation release.\nExpected SHA-256: %s\nObserved SHA-256: %s", cluster6waZIPSHA256, digest(data))
+-	}
+-	pkg, err := parseClusterArchive(data)
+-	if err != nil {
+-		return nil, err
+-	}
+-	clusterPkgMu.Lock()
+-	clusterPkg = pkg
+-	clusterPkgMu.Unlock()
+-	return pkg, nil
+-}
+-
+-func importedClusterPackage(digest string) (*clusterPackage, error) {
+-	clusterPkgMu.Lock()
+-	defer clusterPkgMu.Unlock()
+-	if clusterPkg == nil || clusterPkg.digest != digest {
+-		return nil, errors.New("the installer holds no snapshot of that release. Import the Cluster Navigation ZIP again.")
+-	}
+-	return clusterPkg, nil
+-}
+-
+-// ensureClusterPackage returns the active snapshot: the freshly imported ZIP
+-// when the UI named one, otherwise the built-in reviewed release (loaded and
+-// verified on first use).
+-func ensureClusterPackage(want string) (*clusterPackage, error) {
+-	if want != "" {
+-		return importedClusterPackage(want)
+-	}
++// ensureClusterPackage loads and verifies the built-in reviewed release once.
++func ensureClusterPackage() (*clusterPackage, error) {
+ 	clusterPkgMu.Lock()
+ 	defer clusterPkgMu.Unlock()
+ 	if clusterPkg == nil {
+@@ -240,7 +202,7 @@ func parseClusterArchive(data []byte) (*clusterPackage, error) {
+ 			return nil, fmt.Errorf("release file bin/%s does not match its recorded size", strings.TrimSpace(name))
+ 		}
+ 	}
+-	return &clusterPackage{digest: digest(data), name: strings.TrimSuffix(cluster6waPrefix, "/"), size: int64(len(data)), files: files}, nil
++	return &clusterPackage{digest: digest(data), name: strings.TrimSuffix(cluster6waPrefix, "/"), files: files}, nil
+ }
+ 
+ func parseClusterManifest(data []byte) (map[string]string, error) {
+@@ -810,7 +772,7 @@ func clusterStage(r remoteRunner, pkg *clusterPackage, names []string) (string,
+ 		content := pkg.files[name]
+ 		if len(content) == 0 {
+ 			cleanup()
+-			return "", nil, fmt.Errorf("the imported release is missing %s", name)
++			return "", nil, fmt.Errorf("the built-in release is missing %s", name)
+ 		}
+ 		remote := path.Join(stage, name)
+ 		if _, err := r.run("umask 077; set -C; cat > "+remote, content, 512); err != nil {
+@@ -1056,7 +1018,7 @@ func performClusterRequest(in request) outcome {
+ 		return fail(errors.New("Unknown Cluster Navigation operation."))
+ 	}
+ 	if in.Cluster == "preview" {
+-		if _, err := ensureClusterPackage(in.ClusterPackage); err != nil {
++		if _, err := ensureClusterPackage(); err != nil {
+ 			return fail(err)
+ 		}
+ 	}
+@@ -1088,7 +1050,7 @@ func performCluster(in request, r remoteRunner, head string) outcome {
+ 	case "check":
+ 		return clusterCheckOutcome(head, target, state, fields, in.ClusterConfirmed, ops)
+ 	case "preview":
+-		pkg, err := ensureClusterPackage(in.ClusterPackage)
++		pkg, err := ensureClusterPackage()
+ 		if err != nil {
+ 			return fail(err)
+ 		}
+@@ -1230,10 +1192,13 @@ func clusterConfirmOutcome(in request, r remoteRunner, head, target, state strin
+ 	if clusterStateHash(fields) != pv.stateHash {
+ 		return fail(errors.New("The head-unit state changed since the preview; the preview was invalidated. Check the status and preview the operation again."))
+ 	}
+-	pkg, err := importedClusterPackage(pv.pkgDigest)
++	pkg, err := ensureClusterPackage()
+ 	if err != nil {
+ 		return fail(err)
+ 	}
++	if pkg.digest != pv.pkgDigest {
++		return fail(errors.New("The built-in release changed since the preview; preview the operation again."))
++	}
+ 	var op clusterOp
+ 	switch pv.action {
+ 	case "install":
+diff --git a/source/tools/desktop-installer/cluster6wa_test.go b/source/tools/desktop-installer/cluster6wa_test.go
+index f0909c6..5b9e554 100644
+--- a/source/tools/desktop-installer/cluster6wa_test.go
++++ b/source/tools/desktop-installer/cluster6wa_test.go
+@@ -317,9 +317,9 @@ func huProfile(t *testing.T, h *clusterHU) (map[string][]string, string) {
+ 	return fields, clusterStateOf(fields)
+ }
+ 
+-// ---- package intake ----
++// ---- archive validation ----
+ 
+-func TestClusterPackageIntake(t *testing.T) {
++func TestClusterArchiveValidation(t *testing.T) {
+ 	files := testClusterFiles()
+ 	if _, err := parseClusterArchive(buildClusterZIP(t, files, nil)); err != nil {
+ 		t.Fatalf("rejected the reviewed package: %v", err)
+@@ -384,16 +384,10 @@ func TestClusterPackageIntake(t *testing.T) {
+ 			t.Fatalf("accepted a symlink: %v", err)
+ 		}
+ 	})
+-	t.Run("wrong zip digest", func(t *testing.T) {
+-		if _, err := importClusterPackage(buildClusterZIP(t, testClusterFiles(), nil)); err == nil ||
+-			!strings.Contains(err.Error(), "pinned") {
+-			t.Fatalf("accepted a ZIP that does not match the pinned digest: %v", err)
+-		}
+-	})
+ }
+ 
+ // The build embeds the exact reviewed release. The snapshot loads on first
+-// use and verifies the same checks as a manual import.
++// use and verifies its digest and archive manifests.
+ func TestClusterBuiltInRelease(t *testing.T) {
+ 	if digest(cluster6waBuiltInZIP) != cluster6waZIPSHA256 {
+ 		t.Fatalf("the built-in ZIP does not match the pinned digest: %s", digest(cluster6waBuiltInZIP))
+@@ -403,7 +397,7 @@ func TestClusterBuiltInRelease(t *testing.T) {
+ 		clusterPkg = nil
+ 		clusterPkgMu.Unlock()
+ 	})
+-	pkg, err := ensureClusterPackage("")
++	pkg, err := ensureClusterPackage()
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -415,7 +409,7 @@ func TestClusterBuiltInRelease(t *testing.T) {
+ 			t.Fatalf("snapshot is missing %s", name)
+ 		}
+ 	}
+-	again, err := ensureClusterPackage("")
++	again, err := ensureClusterPackage()
+ 	if err != nil || again != pkg {
+ 		t.Fatalf("second load: %v %v", again, err)
+ 	}
+@@ -734,10 +728,10 @@ func TestClusterPreviewBinding(t *testing.T) {
+ 	useTestJournal(t)
+ 	pkg := testClusterPackage(t)
+ 	const head = "10.0.0.9"
+-	preview := request{Cluster: "preview", ClusterOp: "install", ClusterPackage: pkg.digest,
++	preview := request{Cluster: "preview", ClusterOp: "install",
+ 		ClusterConfirmed: true, Fingerprint: "SHA256:fp"}
+ 	confirm := func(token string) request {
+-		return request{Cluster: "confirm", ClusterPackage: pkg.digest, ClusterToken: token, Fingerprint: "SHA256:fp"}
++		return request{Cluster: "confirm", ClusterToken: token, Fingerprint: "SHA256:fp"}
+ 	}
+ 
+ 	result := performCluster(preview, stockHU(), head)
+@@ -802,7 +796,7 @@ func TestClusterPreviewBinding(t *testing.T) {
+ 			}
+ 		}
+ 		unconfirmed := performCluster(request{Cluster: "preview", ClusterOp: "install",
+-			ClusterPackage: pkg.digest, Fingerprint: "SHA256:fp"}, stockHU(), head)
++			Fingerprint: "SHA256:fp"}, stockHU(), head)
+ 		if unconfirmed.State == "preview" || !strings.Contains(unconfirmed.Message, "unconfirmed") {
+ 			t.Fatalf("an unconfirmed cluster received a preview: %s", unconfirmed.Message)
+ 		}
+diff --git a/source/tools/desktop-installer/easy.go b/source/tools/desktop-installer/easy.go
+index 0a40b32..f6f0222 100644
+--- a/source/tools/desktop-installer/easy.go
++++ b/source/tools/desktop-installer/easy.go
+@@ -16,12 +16,12 @@ type request struct {
+ 	WiFi, CheckOnly, Uninstall, CarPlay bool
+ 	ClusterConfirmed                    bool
+ 	Cluster, ClusterOp                  string
+-	ClusterPackage, ClusterToken        string
++	ClusterToken                        string
+ }
+ 
+ type outcome struct {
+ 	State, Message, Head, Gateway, Local, Fingerprint string
+-	Token, ClusterPackage                             string
++	Token                                             string
+ 	Actions                                           []string `json:",omitempty"`
+ }
+ 
+diff --git a/source/tools/desktop-installer/index.html b/source/tools/desktop-installer/index.html
+index 36065ef..1aaeeb0 100644
+--- a/source/tools/desktop-installer/index.html
++++ b/source/tools/desktop-installer/index.html
+@@ -22,6 +22,7 @@ summary{cursor:pointer;font-weight:620}
+ .fields label{display:grid;gap:.25rem;color:#d3dbe5}
+ input:not([type=checkbox]):not([type=radio]),select{width:100%;padding:.6rem .7rem;background:#1c232d;color:inherit;border:1px solid #434e5f;border-radius:.35rem;font:inherit}
+ .row{display:flex;gap:.7rem;flex-wrap:wrap}
++[hidden]{display:none!important}
+ button{font:inherit;font-weight:650;border-radius:.45rem;border:1px solid #465367;padding:.65rem 1rem;background:#1c232d;color:inherit;cursor:pointer}
+ .primary{color:#071728;background:#83c2ff;border-color:#83c2ff}
+ button:disabled{opacity:.5;cursor:default}
+@@ -105,8 +106,7 @@ code{display:block;overflow-wrap:anywhere;margin-bottom:1rem}
+ <fieldset id="carplay-menus">
+ <legend>CarPlay</legend>
+ <p><strong>CarPlay Navigation → 6WA Cluster</strong> — start a route in Google Maps or Apple Maps on your iPhone and the next turn, street and distance appear on a supported 6WA instrument cluster over wireless CarPlay. <span id="cluster-state">Status not checked yet.</span></p>
+-<label>Cluster Navigation release (ZIP) — optional override<input type="file" id="cluster-file" accept=".zip,application/zip"></label>
+-<p id="cluster-package">Nightline ships the reviewed Cluster Navigation release built in (SHA-256 ba750b9c…4a3ed9, verified at use). Select a ZIP only to override it; it must match the same pinned release.</p>
++<p>Nightline includes the reviewed Cluster Navigation release. No ZIP selection or import is needed. SHA-256 ba750b9c…4a3ed9; verified before preview and installation.</p>
+ <label><input type="checkbox" id="cluster-attest">I have independently verified that this car has the 6WA cluster (window sticker, dealer, or the iDrive instrument-cluster menu).</label>
+ <div class="row">
+ <button type="button" id="cluster-check">Check status</button>
+@@ -181,7 +181,7 @@ async function post(action, payload) {
+   if (!response.ok) throw new Error('The local installer stopped responding.');
+   return response.json();
+ }
+-const clusterSuccess = ['installed', 'checked', 'uninstalled', 'imported', 'preview', 'removed', 'recovered', 'awaiting_restart'];
++const clusterSuccess = ['installed', 'checked', 'uninstalled', 'preview', 'removed', 'recovered', 'awaiting_restart'];
+ async function run(request, action = 'install') {
+   check.disabled = true;
+   install.disabled = true;
+@@ -251,35 +251,13 @@ dialog.addEventListener('close', () => {
+   if (dialog.returnValue === 'trust' && trusted) run(trusted.request, trusted.action);
+   dialog.returnValue = '';
+ });
+-let clusterPackage = '', clusterToken = '', clusterTokenOp = '';
++let clusterToken = '', clusterTokenOp = '';
+ function clusterRequest(action, op) {
+   return {Apps: [], Head: byID('head').value, Gateway: byID('gateway').value, Version: '', DisplayResolution: '',
+           EntryNav: false, EntryPassword: '', Fullscreen: false, Uninstall: false, CheckOnly: false, CarPlay: false,
+           WiFi: byID('adapter').value === 'wifi', ClusterConfirmed: byID('cluster-attest').checked,
+-          Cluster: action, ClusterOp: op || '', ClusterPackage: clusterPackage, ClusterToken: clusterToken};
++          Cluster: action, ClusterOp: op || '', ClusterToken: clusterToken};
+ }
+-byID('cluster-file').addEventListener('change', async event => {
+-  const file = event.target.files[0];
+-  if (!file) return;
+-  clusterPackage = '';
+-  byID('cluster-package').textContent = 'Importing…';
+-  report('Verifying the Cluster Navigation release against the pinned digest…');
+-  try {
+-    const response = await fetch('cluster-import', {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: await file.arrayBuffer()});
+-    if (!response.ok) throw new Error('The local installer stopped responding.');
+-    const result = await response.json();
+-    if (result.State === 'imported') {
+-      clusterPackage = result.ClusterPackage;
+-      byID('cluster-package').textContent = 'Imported. SHA-256 ' + clusterPackage;
+-    } else {
+-      byID('cluster-package').textContent = 'Import rejected. Choose the reviewed release ZIP.';
+-    }
+-    report(result.Message, result.State !== 'imported');
+-  } catch (error) {
+-    byID('cluster-package').textContent = 'Import failed.';
+-    report(error.message, true);
+-  }
+-});
+ byID('cluster-check').addEventListener('click', () => run(clusterRequest('check'), 'cluster-check'));
+ byID('cluster-install').addEventListener('click', () => run(clusterRequest('preview', 'install'), 'cluster-preview'));
+ byID('cluster-remove').addEventListener('click', () => run(clusterRequest('preview', 'remove'), 'cluster-preview'));
+diff --git a/source/tools/desktop-installer/main.go b/source/tools/desktop-installer/main.go
+index 293d8a4..4af899c 100644
+--- a/source/tools/desktop-installer/main.go
++++ b/source/tools/desktop-installer/main.go
+@@ -61,12 +61,7 @@ func main() {
+ 			return
+ 		}
+ 		action := strings.TrimPrefix(r.URL.Path, prefix)
+-		if action == "cluster-import" {
+-			if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/octet-stream") {
+-				http.Error(w, "Invalid local app request", 403)
+-				return
+-			}
+-		} else if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
++		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+ 			http.Error(w, "Invalid local app request", 403)
+ 			return
+ 		}
+@@ -90,21 +85,6 @@ func main() {
+ 				return
+ 			}
+ 			reply(perform(in))
+-		case "cluster-import":
+-			r.Body = http.MaxBytesReader(w, r.Body, cluster6waMaxImport+1024)
+-			data, err := io.ReadAll(r.Body)
+-			if err != nil {
+-				reply(outcome{Message: "The release ZIP could not be read. Choose the file again."})
+-				return
+-			}
+-			pkg, err := importClusterPackage(data)
+-			if err != nil {
+-				reply(outcome{Message: err.Error()})
+-				return
+-			}
+-			reply(outcome{State: "imported", ClusterPackage: pkg.digest, Message: fmt.Sprintf(
+-				"Cluster Navigation release imported.\nSHA-256: %s\n%d files, %d bytes.\nThe snapshot is kept for preview and installation.",
+-				pkg.digest, len(pkg.files), pkg.size)})
+ 		case "cluster-check", "cluster-preview", "cluster-confirm":
+ 			var in request
+ 			r.Body = http.MaxBytesReader(w, r.Body, 4096)
 -- 
 2.48.1
 

@@ -34,11 +34,10 @@ the pinned SHA-256 `ba750b9c…4a3ed9`, its own `SHA256SUMS` manifest, and
 rejected. The verified snapshot is kept in memory for preview and execution
 and is never written to the head unit until confirmation.
 
-The UI still accepts a ZIP for manual import: it must be the same reviewed
-release (the digest is pinned). Updating to a newer upstream release means
-reviewing it, replacing `cluster6wa/release.zip`, and updating the pinned
-digest together — one reviewed byte sequence per build, never a floating
-download.
+The installer uses this built-in release directly. There is no ZIP picker or
+import step. Updating to a newer upstream release means reviewing it,
+replacing `cluster6wa/release.zip`, and updating the pinned digest together —
+one reviewed byte sequence per build, never a floating download.
 
 ## Supported baseline
 

@@ -22,7 +22,7 @@ One additional option under **CarPlay** in the desktop installer:
    `ba750b9c…4a3ed9`). No download or file picking; on first use the installer
    verifies the ZIP against the pinned digest, its own manifest (`SHA256SUMS`,
    `bin/SIZES`), and rejects missing files, altered payloads, unsafe paths and
-   symlinks. A manual ZIP import of the same release remains available.
+   symlinks. No ZIP selection or import is part of the user flow.
 2. The installer reads a **read-only profile** from the head unit over SSH:
    firmware, `mm-ipod` state, wireless CarPlay configuration, other CarPlay
    modifications, recovery evidence. The 6WA cluster type is never inferred
@@ -43,7 +43,7 @@ One additional option under **CarPlay** in the desktop installer:
 | --- | --- |
 | `desktop-installer/` | The iDriveDeck desktop installer module with the Nightline feature (`cluster6wa.go`, `cluster6wa_test.go`, `main.go`, `easy.go`, `index.html`). |
 | `desktop-installer/cluster6wa/release.zip` | The reviewed, unmodified Cluster Navigation release, embedded in the build. |
-| `patches/nightline-cluster-6wa.patch` | The same work as one `git am`-able patch against iDriveDeck `9ded3910ca77d628ebe381e95cbb7adb0c78738d`. |
+| `patches/nightline-cluster-6wa.patch` | The same work as a `git am`-able patch series against iDriveDeck `9ded3910ca77d628ebe381e95cbb7adb0c78738d`. |
 | `IMPLEMENTATION-PLAN.md` | Plan with completed milestones and the implementation record. |
 
 ## Development

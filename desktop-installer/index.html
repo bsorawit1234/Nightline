@@ -106,8 +106,7 @@ code{display:block;overflow-wrap:anywhere;margin-bottom:1rem}
 <fieldset id="carplay-menus">
 <legend>CarPlay</legend>
 <p><strong>CarPlay Navigation → 6WA Cluster</strong> — start a route in Google Maps or Apple Maps on your iPhone and the next turn, street and distance appear on a supported 6WA instrument cluster over wireless CarPlay. <span id="cluster-state">Status not checked yet.</span></p>
-<label>Cluster Navigation release (ZIP) — optional override<input type="file" id="cluster-file" accept=".zip,application/zip"></label>
-<p id="cluster-package">Nightline ships the reviewed Cluster Navigation release built in (SHA-256 ba750b9c…4a3ed9, verified at use). Select a ZIP only to override it; it must match the same pinned release.</p>
+<p>Nightline includes the reviewed Cluster Navigation release. No ZIP selection or import is needed. SHA-256 ba750b9c…4a3ed9; verified before preview and installation.</p>
 <label><input type="checkbox" id="cluster-attest">I have independently verified that this car has the 6WA cluster (window sticker, dealer, or the iDrive instrument-cluster menu).</label>
 <div class="row">
 <button type="button" id="cluster-check">Check status</button>
@@ -182,7 +181,7 @@ async function post(action, payload) {
   if (!response.ok) throw new Error('The local installer stopped responding.');
   return response.json();
 }
-const clusterSuccess = ['installed', 'checked', 'uninstalled', 'imported', 'preview', 'removed', 'recovered', 'awaiting_restart'];
+const clusterSuccess = ['installed', 'checked', 'uninstalled', 'preview', 'removed', 'recovered', 'awaiting_restart'];
 async function run(request, action = 'install') {
   check.disabled = true;
   install.disabled = true;
@@ -252,35 +251,13 @@ dialog.addEventListener('close', () => {
   if (dialog.returnValue === 'trust' && trusted) run(trusted.request, trusted.action);
   dialog.returnValue = '';
 });
-let clusterPackage = '', clusterToken = '', clusterTokenOp = '';
+let clusterToken = '', clusterTokenOp = '';
 function clusterRequest(action, op) {
   return {Apps: [], Head: byID('head').value, Gateway: byID('gateway').value, Version: '', DisplayResolution: '',
           EntryNav: false, EntryPassword: '', Fullscreen: false, Uninstall: false, CheckOnly: false, CarPlay: false,
           WiFi: byID('adapter').value === 'wifi', ClusterConfirmed: byID('cluster-attest').checked,
-          Cluster: action, ClusterOp: op || '', ClusterPackage: clusterPackage, ClusterToken: clusterToken};
+          Cluster: action, ClusterOp: op || '', ClusterToken: clusterToken};
 }
-byID('cluster-file').addEventListener('change', async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  clusterPackage = '';
-  byID('cluster-package').textContent = 'Importing…';
-  report('Verifying the Cluster Navigation release against the pinned digest…');
-  try {
-    const response = await fetch('cluster-import', {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: await file.arrayBuffer()});
-    if (!response.ok) throw new Error('The local installer stopped responding.');
-    const result = await response.json();
-    if (result.State === 'imported') {
-      clusterPackage = result.ClusterPackage;
-      byID('cluster-package').textContent = 'Imported. SHA-256 ' + clusterPackage;
-    } else {
-      byID('cluster-package').textContent = 'Import rejected. Choose the reviewed release ZIP.';
-    }
-    report(result.Message, result.State !== 'imported');
-  } catch (error) {
-    byID('cluster-package').textContent = 'Import failed.';
-    report(error.message, true);
-  }
-});
 byID('cluster-check').addEventListener('click', () => run(clusterRequest('check'), 'cluster-check'));
 byID('cluster-install').addEventListener('click', () => run(clusterRequest('preview', 'install'), 'cluster-preview'));
 byID('cluster-remove').addEventListener('click', () => run(clusterRequest('preview', 'remove'), 'cluster-preview'));
