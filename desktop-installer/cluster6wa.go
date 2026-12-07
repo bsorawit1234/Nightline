@@ -27,10 +27,11 @@ import (
 	"time"
 )
 
-// The reviewed Cluster Navigation release. The personal Nightline build ships
-// this exact ZIP (non-commercial use under PolyForm; the archive retains the
-// upstream LICENSE and NOTICE).
-const cluster6waZIPSHA256 = "ba750b9cc2a5c7fbb3309d50bb6e6f397f61f7d9ed6d36273733df8bff4a3ed9"
+// The reviewed Cluster Navigation release, Thai edition: upstream b33fe5a
+// plus the cText UTF-16BE fix and street-text wire logging (renderer/ in this
+// repository). Personal non-commercial build under PolyForm; the archive
+// retains the upstream LICENSE and NOTICE.
+const cluster6waZIPSHA256 = "1a2127bd2e3b72d9d8d7d128cce14df39a04d1b0887bc6376513223528553395"
 
 //go:embed cluster6wa/release.zip
 var cluster6waBuiltInZIP []byte
@@ -1005,7 +1006,7 @@ func performClusterRequest(in request) outcome {
 		return fail(errors.New("The 6WA cluster option requires an NBT Evo head unit."))
 	}
 	switch in.Cluster {
-	case "check":
+	case "check", "logs":
 	case "preview":
 		if in.ClusterOp != "install" && in.ClusterOp != "remove" && in.ClusterOp != "recover" {
 			return fail(errors.New("Choose one Cluster Navigation operation at a time."))
@@ -1049,6 +1050,8 @@ func performCluster(in request, r remoteRunner, head string) outcome {
 	switch in.Cluster {
 	case "check":
 		return clusterCheckOutcome(head, target, state, fields, in.ClusterConfirmed, ops)
+	case "logs":
+		return clusterLogsOutcome(r)
 	case "preview":
 		pkg, err := ensureClusterPackage()
 		if err != nil {
@@ -1059,6 +1062,34 @@ func performCluster(in request, r remoteRunner, head string) outcome {
 		return clusterConfirmOutcome(in, r, head, target, state, fields, ops)
 	}
 	return fail(errors.New("Unknown Cluster Navigation operation."))
+}
+
+// clusterLogsScript prints the renderer and hook logs. They live in RAM and
+// are cleared at power-off; the street-text hex lines come from the Thai
+// edition's LOG_STREET_TEXT build.
+const clusterLogsScript = `echo '--- render ---'
+sed -n '1,150p' /tmp/carplay6wa.render.log 2>/dev/null
+echo '--- rghook ---'
+sed -n '1,80p' /tmp/carplay6wa.rghook.log 2>/dev/null
+echo '--- end ---'
+`
+
+func clusterLogsOutcome(r remoteRunner) outcome {
+	out, err := r.run("/bin/sh -s", []byte(clusterLogsScript), 32<<10)
+	if err != nil {
+		return outcome{Message: "Could not read the Cluster Navigation logs: " + err.Error()}
+	}
+	var content []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if strings.HasPrefix(line, "---") {
+			continue
+		}
+		content = append(content, line)
+	}
+	if len(content) == 0 {
+		return outcome{State: "checked", Message: "No Cluster Navigation logs on the head unit yet. They appear while a CarPlay route is active and are cleared at power-off."}
+	}
+	return outcome{State: "checked", Message: "Cluster Navigation logs (RAM; cleared at power-off):\n" + strings.TrimSpace(string(out))}
 }
 
 func clusterCheckOutcome(head, target, state string, fields map[string][]string, confirmed bool, ops []clusterOp) outcome {

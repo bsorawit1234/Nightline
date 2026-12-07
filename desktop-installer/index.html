@@ -110,6 +110,7 @@ code{display:block;overflow-wrap:anywhere;margin-bottom:1rem}
 <label><input type="checkbox" id="cluster-attest">I have independently verified that this car has the 6WA cluster (window sticker, dealer, or the iDrive instrument-cluster menu).</label>
 <div class="row">
 <button type="button" id="cluster-check">Check status</button>
+<button type="button" id="cluster-logs">View logs</button>
 <button type="button" id="cluster-install">Install…</button>
 <button type="button" id="cluster-remove">Remove…</button>
 <button type="button" id="cluster-recover" hidden>Recover…</button>
@@ -259,6 +260,7 @@ function clusterRequest(action, op) {
           Cluster: action, ClusterOp: op || '', ClusterToken: clusterToken};
 }
 byID('cluster-check').addEventListener('click', () => run(clusterRequest('check'), 'cluster-check'));
+byID('cluster-logs').addEventListener('click', () => run(clusterRequest('logs'), 'cluster-logs'));
 byID('cluster-install').addEventListener('click', () => run(clusterRequest('preview', 'install'), 'cluster-preview'));
 byID('cluster-remove').addEventListener('click', () => run(clusterRequest('preview', 'remove'), 'cluster-preview'));
 byID('cluster-recover').addEventListener('click', () => run(clusterRequest('preview', 'recover'), 'cluster-preview'));

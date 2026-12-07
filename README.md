@@ -19,7 +19,7 @@ One additional option under **CarPlay** in the desktop installer:
 
 1. The reviewed Cluster Navigation release is **built in**
    (`desktop-installer/cluster6wa/release.zip`, SHA-256
-   `ba750b9c…4a3ed9`). No download or file picking; on first use the installer
+   `1a2127bd…8553395`). No download or file picking; on first use the installer
    verifies the ZIP against the pinned digest, its own manifest (`SHA256SUMS`,
    `bin/SIZES`), and rejects missing files, altered payloads, unsafe paths and
    symlinks. No ZIP selection or import is part of the user flow.

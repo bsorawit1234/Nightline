@@ -85,7 +85,7 @@ func main() {
 				return
 			}
 			reply(perform(in))
-		case "cluster-check", "cluster-preview", "cluster-confirm":
+		case "cluster-check", "cluster-preview", "cluster-confirm", "cluster-logs":
 			var in request
 			r.Body = http.MaxBytesReader(w, r.Body, 4096)
 			decoder := json.NewDecoder(r.Body)

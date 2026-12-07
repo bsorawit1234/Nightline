@@ -29,7 +29,7 @@ Nightline **ships the reviewed Cluster Navigation release built in**
 (`cluster6wa/release.zip`, embedded in the binary). This personal,
 non-commercial build keeps the upstream PolyForm Noncommercial license files
 intact inside the archive. On first use the installer verifies the ZIP against
-the pinned SHA-256 `ba750b9c…4a3ed9`, its own `SHA256SUMS` manifest, and
+the pinned SHA-256 `1a2127bd…8553395`, its own `SHA256SUMS` manifest, and
 `bin/SIZES`; missing files, altered payloads, unsafe paths and symlinks are
 rejected. The verified snapshot is kept in memory for preview and execution
 and is never written to the head unit until confirmation.
