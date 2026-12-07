@@ -1,4 +1,24 @@
-# iDriveDeck Desktop Installer v0.7.20
+# Nightline / iDriveDeck Desktop Installer v0.7.20
+
+Open the DMG, drag Nightline into Applications, eject the disk image, and open Nightline.
+
+Nightline opens the existing installer UI in your browser on this Mac. Before
+vehicle operations, park the car, wake iDrive, and connect the computer through
+your existing wired ENET or MHD Wi-Fi adapter setup. The app serves its page
+locally; it does not require repository files or developer tools on your Mac.
+
+This local beta is ad hoc signed and not notarized. Keep it for local testing;
+macOS may block a downloaded copy through Gatekeeper. A general distribution
+build needs Developer ID signing and Apple notarization.
+
+The beta packages unmodified iDriveDeck v0.7.19 vehicle payload binaries. The
+payload comes from `iDriveDeck-v0.7.19-payloads.zip`, SHA-256
+`0dae7ad39c45c6696cde61d08aaeebdb33e3f6d1f94453255905b8cf75984289`, and
+contains the standard NBT Evo, full-screen, and EntryNav2 variants. The
+ShiftDeck metric-default source patch in the Nightline repository was not built
+into those binaries. Fresh installs must not be described as defaulting to
+km/h; the NBT Evo and EntryNav2 payloads need a QNX/ARM rebuild to include that
+change.
 
 The macOS app supports Apple silicon and Intel Macs. On Windows, open the x64 folder for Intel or AMD PCs, or the ARM64 folder for Windows on ARM.
 
@@ -36,9 +56,10 @@ selection. HUD Gauges is retired and excluded. The full-screen installer can
 also install full-screen Bootmod3 Suite or MG Flasher instead of MHD+ Suite,
 and can add full-screen xDrive Control or HybridDeck.
 Full-screen ShiftDeck has a 6,000–8,000 RPM
-target picker and a **Speed units** toggle under OPTIONS. It defaults to km/h;
-saved unit choices are preserved. The RPM number updates in 10 RPM steps.
-Standalone NBT Evo ShiftDeck has the same defaults and RPM range under OPTIONS.
+target picker and a **Speed units** toggle under OPTIONS. The beta's unmodified
+upstream payload controls the unit default; saved unit choices are preserved.
+The RPM number updates in 10 RPM steps. Standalone NBT Evo ShiftDeck has the
+same RPM range and unit toggle under OPTIONS.
 Turn the iDrive knob to move
 the full-screen highlight and press it to activate the selected control.
 
@@ -56,11 +77,17 @@ head unit IP and existing SSH password. The
 installer prefers an exact framework match and offers the reference beta
 builds for other firmware. Each archive still checks platform, storage,
 connector conflicts, and loader dependencies before installing. Previous
-managed menus are backed up before replacement. EntryNav2 ShiftDeck defaults
-to km/h and keeps a saved unit choice.
+managed menus are backed up before replacement. EntryNav2 ShiftDeck's unit
+default follows the unmodified upstream payload; saved unit choices are kept.
 
 The W2408C1R, Q2051B1R and C1643D1R test builds passed ARM QEMU plugin-loader
 checks. Confirm menu loading and vehicle functions while parked.
+
+For compatibility, choose **Check compatibility** at the bottom of the page;
+the firmware profile and display status appear in the status area. CarPlay
+Navigation status and recovery are in the **CarPlay** section: choose **Check
+status**, and **Recover** appears only when the installer reports recovery is
+required.
 
 ## BEAMer and Road Jet
 
