@@ -1,5 +1,56 @@
 # Nightline installer — build notes
 
+Use Go 1.27.3 or newer, Python 3, and the macOS command-line tools. Distribution
+notarization also requires Xcode 14 or later. Stage the following inputs outside
+Git, in `~/Nightline-macos-inputs/`:
+
+- `iDriveDeck-v0.7.19-payloads.zip` from the
+  [installer-v0.7.19 release](https://github.com/inotbarnacle/iDriveDeck/releases/tag/installer-v0.7.19),
+  SHA-256 `0dae7ad39c45c6696cde61d08aaeebdb33e3f6d1f94453255905b8cf75984289`.
+- `native/fileops.c` from iDriveDeck baseline
+  `9ded3910ca77d628ebe381e95cbb7adb0c78738d`, SHA-256
+  `2e3eddb58765dbc73491674f92e11253ec19f0a27d828fabe4f3d42fe5b420bd`.
+
+The ZIP contains the staged standard, full-screen, and EntryNav2 payloads plus
+their matching `installer-profiles.json`. The build command verifies both
+inputs, extracts them safely into a temporary source copy, and leaves the
+worktree's ignored staging paths untouched.
+
+```sh
+cd desktop-installer
+./build-macos.sh /absolute/path/to/output
+```
+
+The default is a local beta: it builds a universal Apple silicon and Intel app,
+ad hoc signs the app, creates `Nightline-0.7.20-macOS-beta.dmg`, mounts and
+checks the image, smoke-tests the copied app's local UI, and writes a SHA-256
+sidecar. The beta is not notarized and is for local testing; do not distribute
+it. macOS may block a downloaded copy through Gatekeeper.
+
+For a reviewed distribution build, supply an existing Developer ID Application
+identity and `notarytool` Keychain profile:
+
+```sh
+NIGHTLINE_MACOS_MODE=distribution \
+NIGHTLINE_SIGNING_IDENTITY='Developer ID Application: Name (TEAMID)' \
+NIGHTLINE_NOTARY_PROFILE='nightline-notary' \
+./build-macos.sh /absolute/path/to/output
+```
+
+Distribution mode enables Hardened Runtime and secure timestamps, signs the app
+and DMG, submits to Apple, staples and validates the accepted ticket, then
+checksums the final DMG. Missing or rejected signing and notarization inputs stop
+the build. The script never stores credentials. See Apple's [packaging guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
+and [notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+
+The release archive is the unmodified iDriveDeck v0.7.19 payload; it does not
+include the separate ShiftDeck metric-default source patch in this repository.
+The relevant NBT Evo and EntryNav2 binaries require a QNX/ARM rebuild to carry
+that change. Fresh installs from this beta must not be advertised as defaulting
+to km/h.
+
+## Existing cross-platform build workflow
+
 Use Go 1.27.3 or newer, Python 3 with Pillow, and the macOS command-line tools.
 Build the QNX programs using [the native build guide](../../docs/BUILD.md), or
 extract `tools/gaugedeck-fileops` from the matching release QNX archive. The
