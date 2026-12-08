@@ -134,6 +134,12 @@ func (h *clusterHU) run(cmd string, input []byte, _ int) ([]byte, error) {
 		if strings.Contains(script, "profile=done") {
 			return []byte(h.profile()), nil
 		}
+		if strings.Contains(script, "--- end ---") {
+			if h.renderLog == "" {
+				return []byte("--- render ---\n--- rghook ---\n--- end ---\n"), nil
+			}
+			return []byte("--- render ---\n" + h.renderLog + "\n--- rghook ---\n--- end ---\n"), nil
+		}
 		if strings.Contains(script, "cluster6wa-recovery") {
 			if h.launcher != nil || h.original == nil {
 				return nil, errors.New("mv: cannot rename")
@@ -497,6 +503,19 @@ func TestClusterEvaluation(t *testing.T) {
 				t.Fatalf("unexpected actions %v", ev.Actions)
 			}
 		})
+	}
+}
+
+func TestClusterLogsReadsRenderAndHookLogs(t *testing.T) {
+	h := stockHU()
+	h.renderLog = "HU software: NBTevo_Y24073J, DSI library 299684 B\n[probe] street SetText: 00 04 00 0E 01 0E 31"
+	out := clusterLogsOutcome(h)
+	if out.State != "checked" || !strings.Contains(out.Message, "0E 01") || !strings.Contains(out.Message, "--- rghook ---") {
+		t.Fatalf("logs: %s", out.Message)
+	}
+	empty := clusterLogsOutcome(stockHU())
+	if !strings.Contains(empty.Message, "No Cluster Navigation logs") {
+		t.Fatalf("empty logs: %s", empty.Message)
 	}
 }
 
